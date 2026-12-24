@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Koh Norea Bridge — Christmas Message</title>
+    <!-- Load Tailwind CSS for clean responsive layout and utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Inter", system-ui, -apple-system, sans-serif;
+            background-color: #03040a;
+            color: #e9eefc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 1rem;
+        }
+
+        .stage {
+            position: relative;
+            width: min(100%, 1024px);
+            aspect-ratio: 16 / 10;
+            border-radius: 0.875rem;
+            overflow: hidden;
+            box-shadow: 0 24px 90px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.08);
+            background: #020308;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            transition: filter 320ms ease, transform 320ms ease;
+            will-change: filter, transform;
+        }
+
+        /* Soften the bridge scene only while the Christmas message is open. */
+        .stage.is-message-visible canvas {
+            filter: blur(5px) brightness(0.62);
+            transform: scale(1.025);
+        }
+
+        /* Simple on-screen Christmas message; the bridge canvas remains unchanged. */
+        .message-button {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            z-index: 3;
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            border-radius: 999px;
+            padding: 10px 20px;
+            color: #fff;
+            background: rgba(5, 8, 20, 0.78);
+            font: 500 14px/1.2 "Inter", system-ui, sans-serif;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+        }
+
+        .message-button:hover {
+            background: rgba(20, 25, 45, 0.92);
+        }
+
+        .message-button:focus-visible {
+            outline: 2px solid #fff;
+            outline-offset: 3px;
+        }
+
+        .christmas-message {
+            position: absolute;
+            z-index: 3;
+            left: 50%;
+            top: 47%;
+            transform: translate(-50%, -50%);
+            width: min(88%, 760px);
+            max-height: calc(100% - 66px);
+            overflow-y: auto;
+            padding: clamp(15px, 2.5vw, 28px) clamp(16px, 3vw, 34px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            background: rgba(3, 7, 20, 0.52);
+            color: #fff;
+            text-align: center;
+            box-shadow: 0 14px 44px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 260ms ease, visibility 260ms ease;
+            pointer-events: none;
+        }
+
+        .christmas-message.is-visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .christmas-message h2 {
+            margin: 0 0 0.65em;
+            font-size: clamp(19px, 3vw, 30px);
+            line-height: 1.2;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+        }
+
+        .christmas-message p {
+            margin: 0 0 0.72em;
+            font-size: clamp(12px, 1.7vw, 17px);
+            line-height: 1.48;
+            font-weight: 400;
+            text-shadow: 0 1px 7px rgba(0, 0, 0, 0.85);
+        }
+
+        .christmas-message p:last-child {
+            margin-bottom: 0;
+            font-weight: 600;
+        }
+
+        @media (max-width: 520px) {
+            .christmas-message {
+                width: 90%;
+                padding: 12px 13px;
+                border-radius: 12px;
+            }
+
+            .christmas-message p {
+                font-size: 11px;
+                line-height: 1.38;
+                margin-bottom: 0.48em;
+            }
+
+            .christmas-message h2 {
+                font-size: 18px;
+                margin-bottom: 0.45em;
+            }
+
+            .message-button {
+                bottom: 8px;
+                padding: 8px 15px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Centered 16:10 Rounded Frame -->
+    <main class="stage" aria-label="Koh Norea Bridge Christmas Fireworks Animation">
+        <canvas id="sceneCanvas"></canvas>
+        <div id="christmasMessage" class="christmas-message" aria-live="polite">
+            <h2>🎄 <strong>Merry Christmas Babe!</strong> 🎄</h2>
+            <p>Baby, please don't overthink too much. ❤️ I know you had a bad dream, but remember it was only a dream,
+                not reality. I
+                didn't do anything to hurt you, and I hope you won't let something that happened in your sleep affect
+                your mood or make
+                you upset with me. I care about you, and I just want you to feel happy and peaceful. Don't worry too
+                much, okay? ❤️</p>
+            <p><strong>Merry Christmas &amp; Happy Holidays!</strong> 🎁❄️</p>
+        </div>
+        <button id="messageButton" class="message-button" type="button" aria-pressed="false">Show message</button>
+    </main>
+
+    <script>
+        /**
+         * Koh Norea Bridge — Christmas Night Scene & Fireworks
+         * Accurate single-file HTML5 Canvas recreation featuring:
+         * - Asymmetric perspective cable-stayed pylons (left ~0.18, right ~0.66)
+         * - Iconic teardrop/loop-topped oval apexes with white-gold & magenta-pink glow
+         * - Christmas LED illumination on stay cables (pine-green outer bands, crimson-red middle band,
+         *   plus the glowing white stepped Angkor Wat silhouette)
+         * - Slightly curved deck, warm streetlights, moving traffic, and distant Phnom Penh skyline
+         * - Dense Christmas-color willow fireworks show (15s loop + click-to-launch bursts)
+         * - Offscreen flipped & rippled water reflection with festive red/green/gold light streaks
+         */
+        (function () {
+            const canvas = document.getElementById("sceneCanvas");
+            const ctx = canvas.getContext("2d");
+            const messageButton = document.getElementById("messageButton");
+            const christmasMessage = document.getElementById("christmasMessage");
+
+            // Show or hide a simple text message over the bridge background.
+            messageButton.addEventListener("click", function () {
+                const isVisible = christmasMessage.classList.toggle("is-visible");
+                document.querySelector(".stage").classList.toggle("is-message-visible", isVisible);
+                messageButton.textContent = isVisible ? "Hide message" : "Show message";
+                messageButton.setAttribute("aria-pressed", String(isVisible));
+            });
+
+            // Offscreen buffer for sky + fireworks + skyline + bridge (used for water reflection)
+            const sceneCanvas = document.createElement("canvas");
+            const sCtx = sceneCanvas.getContext("2d");
+
+            let W = 0;
+            let H = 0;
+            let DPR = 1;
+
+            // Timing constants
+            const BURST = 3.5; // Rocket launch phase (0 -> 3.5s)
+            const CYCLE = 15.0; // Total seamless loop duration
+
+            // Animation state
+            let simTime = 0;
+            let lastTs = 0;
+            let paused = false;
+            let burstDone = false;
+            let flashAlpha = 0;
+            let flashX = 0;
+            let flashY = 0;
+
+            // Entity pools
+            const particles = [];
+            const stars = [];
+            const snowflakes = [];
+            const volleyRockets = [];
+
+            // 32 moving traffic lights following the curved bridge deck
+            const cars = Array.from({ length: 32 }, (_, i) => ({
+                dir: i % 2 === 0 ? 1 : -1,
+                x: Math.random(),
+                speed: 0.038 + Math.random() * 0.05,
+                size: 1.3 + Math.random() * 1.1,
+            }));
+
+            // Distant Phnom Penh skyline blocks
+            const skyline = Array.from({ length: 44 }, (_, i) => ({
+                nx: i / 44 + (Math.random() - 0.5) * 0.015,
+                nw: 0.012 + Math.random() * 0.022,
+                nh: 0.012 + Math.random() * 0.042,
+                lit: Math.random() > 0.35,
+            }));
+
+            /**
+             * Initialize twinkling background stars across the sky area.
+             */
+            function initStars() {
+                stars.length = 0;
+                for (let i = 0; i < 110; i++) {
+                    stars.push({
+                        x: Math.random() * W,
+                        y: Math.random() * H * 0.72,
+                        r: Math.random() * 1.25 + 0.25,
+                        a: 0.18 + Math.random() * 0.5,
+                        p: Math.random() * Math.PI * 2,
+                    });
+                }
+            }
+
+            /** Initialize soft falling snow for the Christmas night scene. */
+            function initSnowflakes() {
+                snowflakes.length = 0;
+                for (let i = 0; i < 125; i++) {
+                    snowflakes.push({
+                        x: Math.random() * W,
+                        y: Math.random() * H * 0.72,
+                        r: 0.55 + Math.random() * 1.55,
+                        speed: 8 + Math.random() * 20,
+                        drift: 7 + Math.random() * 18,
+                        phase: Math.random() * Math.PI * 2,
+                        alpha: 0.25 + Math.random() * 0.58,
+                    });
+                }
+            }
+
+            /** Draw gently drifting snowflakes across the night sky. */
+            function drawSnow(target, waterY, dt) {
+                target.save();
+                target.globalCompositeOperation = "screen";
+                for (const flake of snowflakes) {
+                    flake.y += flake.speed * dt;
+                    flake.x += Math.sin(simTime * 0.55 + flake.phase) * flake.drift * dt;
+                    if (flake.y > waterY + 4) {
+                        flake.y = -4;
+                        flake.x = Math.random() * W;
+                    }
+                    if (flake.x < -4) flake.x = W + 4;
+                    if (flake.x > W + 4) flake.x = -4;
+
+                    target.globalAlpha = flake.alpha;
+                    target.fillStyle = "#eaf7ff";
+                    target.shadowColor = "rgba(205, 235, 255, 0.85)";
+                    target.shadowBlur = flake.r * 3.2;
+                    target.beginPath();
+                    target.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+                    target.fill();
+                }
+                target.restore();
+            }
+
+            /**
+             * Responsive resize handler for both display and offscreen canvases.
+             */
+            function resize() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                DPR = Math.min(window.devicePixelRatio || 1, 2);
+                W = Math.max(1, rect.width);
+                H = Math.max(1, rect.height);
+                canvas.width = Math.round(W * DPR);
+                canvas.height = Math.round(H * DPR);
+                sceneCanvas.width = canvas.width;
+                sceneCanvas.height = canvas.height;
+                ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+                sCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+                initStars();
+                initSnowflakes();
+            }
+
+            /**
+             * Gentle arch curve for the Koh Norea bridge deck.
+             */
+            function getDeckY(nx, baseDeckY) {
+                return baseDeckY - Math.sin(nx * Math.PI) * H * 0.024;
+            }
+
+            /**
+             * Distant Phnom Penh skyline silhouette behind the bridge.
+             */
+            function drawSkyline(target, waterY) {
+                target.save();
+                for (const b of skyline) {
+                    const bx = b.nx * W;
+                    const bw = b.nw * W;
+                    const bh = b.nh * H;
+                    target.fillStyle = "rgba(10, 12, 26, 0.92)";
+                    target.fillRect(bx, waterY - bh, bw, bh);
+                    if (b.lit) {
+                        target.fillStyle = "rgba(255, 210, 140, 0.22)";
+                        target.fillRect(bx + bw * 0.25, waterY - bh * 0.72, Math.max(1.5, bw * 0.18), 2);
+                        target.fillRect(bx + bw * 0.6, waterY - bh * 0.48, Math.max(1.5, bw * 0.18), 2);
+                    }
+                }
+                target.restore();
+            }
+
+            /**
+             * Spawn a warm golden-amber willow firework shell at (cx, cy) matching the reference style.
+             */
+            function spawnWillow(cx, cy, count = 320, spread = 0.72, lifeScale = 1.0, forcedHue = null) {
+                // Festive crimson, evergreen, and warm-gold Christmas firework palette
+                const palette = [0, 120, 46, 352, 132, 42, 8, 116];
+                const baseHue = forcedHue !== null ? forcedHue : palette[Math.floor(Math.random() * palette.length)];
+                const multiColor = forcedHue === null;
+
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speedBase = Math.pow(Math.random(), 0.5);
+                    const speed = (0.75 + speedBase * 3.15) * spread;
+                    // Blend red, evergreen, and gold sparks for a festive Christmas canopy
+                    const hue = multiColor
+                        ? palette[Math.floor(Math.random() * palette.length)] + (Math.random() - 0.5) * 8
+                        : baseHue + (Math.random() - 0.5) * 6;
+                    particles.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed * 0.86 - 0.4,
+                        drag: 0.964 + Math.random() * 0.012,
+                        gravity: 0.024 + Math.random() * 0.016,
+                        alpha: 1,
+                        decay: (0.0024 + Math.random() * 0.0024) / lifeScale,
+                        hue,
+                        sat: 82 + Math.random() * 16,
+                        light: 62 + Math.random() * 26,
+                        size: 0.85 + Math.random() * 0.95,
+                        twinkle: Math.random() * Math.PI * 2,
+                        twinkleSpeed: 0.18 + Math.random() * 0.35,
+                        trail: [],
+                        maxTrail: 11 + Math.floor(Math.random() * 9),
+                    });
+                }
+            }
+
+            /**
+             * Trigger an extra Christmas-color willow burst immediately above the bridge.
+             */
+            function launchManualBurst() {
+                const cx = W * (0.32 + Math.random() * 0.36);
+                const cy = H * (0.20 + Math.random() * 0.14);
+                flashX = cx;
+                flashY = cy;
+                flashAlpha = 0.2;
+                spawnWillow(cx, cy, 260, 0.72, 1.0);
+            }
+
+            /**
+             * Seed a single main rocket for the ascent so only one firework launches.
+             */
+            function ensureVolley(waterY, cx, cy) {
+                if (volleyRockets.length > 0) return;
+                volleyRockets.push({
+                    start: 0.0,
+                    end: BURST,
+                    x0: cx,
+                    x1: cx,
+                    y0: waterY - 12,
+                    y1: cy,
+                    main: true,
+                    popped: false,
+                });
+            }
+
+            /**
+             * Determine if a point on a cable fan falls inside a smooth, lotus-bud
+             * Angkor Wat silhouette centered inside the red middle band of the Cambodian flag.
+             */
+            function isInsideAngkorLED(cableFrac, sideT) {
+                // Restrict strictly to the middle red band (0.24 -> 0.76)
+                if (cableFrac < 0.24 || cableFrac > 0.76) return false;
+
+                // Horizontal distance from the center of the cable fan (dx in [0, ~0.27])
+                const dx = Math.abs(sideT - 0.5);
+                if (dx > 0.27) return false;
+
+                // Normalize vertical position inside the temple silhouette (y: 0 = base bottom, 1 = central spire tip)
+                const baseBottom = 0.72;
+                const spireTop = 0.27;
+                if (cableFrac > baseBottom || cableFrac < spireTop) return false;
+                const y = (baseBottom - cableFrac) / (baseBottom - spireTop);
+
+                // 1) Long flat outer base & stepped gallery terrace
+                if (y <= 0.14 && dx <= 0.26) return true;
+                if (y <= 0.25 && dx <= 0.22) return true;
+                if (y <= 0.34 && dx <= 0.185) return true;
+
+                // Helper for a smooth curved lotus-bud Khmer prang (tower)
+                function inPrang(distX, baseY, height, baseHalfW) {
+                    if (y < baseY || y > baseY + height) return false;
+                    const u = (y - baseY) / height; // 0 at base of tower, 1 at pointed tip
+                    // Slightly rounded shoulders tapering smoothly into a sharp lotus finial
+                    const widthAtY = baseHalfW * Math.pow(Math.max(0, 1 - u), 0.72) * (0.86 + 0.14 * Math.sin(u * Math.PI * 1.1));
+                    return distX <= widthAtY;
+                }
+
+                // 2) Central tallest sanctuary prang
+                if (inPrang(dx, 0.24, 0.76, 0.068)) return true;
+
+                // 3) Flanking symmetrical side towers (slightly shorter than the central prang)
+                const flankDx = Math.abs(dx - 0.135);
+                if (inPrang(flankDx, 0.22, 0.56, 0.048)) return true;
+
+                // 4) Small outer corner shrines to give the authentic temple roofline
+                const outerDx = Math.abs(dx - 0.225);
+                if (inPrang(outerDx, 0.12, 0.22, 0.022)) return true;
+
+                return false;
+            }
+
+            /**
+             * Draw a single Koh Norea cable-stayed pylon with its iconic teardrop/loop-topped oval eye
+             * and the original Cambodian flag LED stay-cable fans (royal blue / crimson red / white Angkor Wat).
+             */
+            function drawPylon(target, tx, baseDeckY, towerHeight, scale, leftSpan, rightSpan, t) {
+                const deckAtTower = getDeckY(tx / W, baseDeckY);
+                const topY = deckAtTower - towerHeight;
+                const eyeW = 14 * scale;
+                const eyeH = 28 * scale;
+                const eyeCenterY = topY + eyeH * 0.5;
+                const cableStartY = topY + eyeH * 1.15;
+
+                // Soft royal blue & crimson red atmospheric glow behind the pylon
+                const glow = target.createRadialGradient(
+                    tx,
+                    deckAtTower - towerHeight * 0.42,
+                    4,
+                    tx,
+                    deckAtTower - towerHeight * 0.42,
+                    towerHeight * 1.1
+                );
+                glow.addColorStop(0, "rgba(224, 0, 37, 0.24)"); // Cambodian crimson glow
+                glow.addColorStop(0.5, "rgba(3, 46, 161, 0.22)"); // Cambodian royal blue glow
+                glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+                target.fillStyle = glow;
+                target.fillRect(tx - towerHeight * 1.25, topY - 40, towerHeight * 2.5, towerHeight * 1.65);
+
+                // Original Cambodian flag cable lighting: royal blue outer bands and a crimson center band.
+                const numCables = 24;
+                target.save();
+                target.globalCompositeOperation = "lighter";
+
+                for (const dir of [-1, 1]) {
+                    const maxSpan = dir === -1 ? leftSpan : rightSpan;
+                    for (let i = 1; i <= numCables; i++) {
+                        const frac = i / (numCables + 1); // 0 = top outer, 1 = bottom inner
+                        const anchorY = cableStartY + (deckAtTower - cableStartY) * (frac * 0.52);
+                        const endX = tx + dir * maxSpan * (1.0 - frac * 0.60);
+                        const endY = getDeckY(Math.min(1, Math.max(0, endX / W)), baseDeckY);
+
+                        const isBlueBand = frac < 0.25 || frac > 0.75;
+                        const cableColor = isBlueBand
+                            ? "rgba(29, 92, 255, 0.88)"   // Glowing Royal Blue (#1d5cff)
+                            : "rgba(255, 32, 64, 0.86)";  // Glowing Cambodian Crimson (#ff2040)
+                        const shadowColor = isBlueBand ? "#032EA1" : "#E00025";
+
+                        target.shadowColor = shadowColor;
+                        target.shadowBlur = 5 * Math.max(0.7, scale);
+                        target.strokeStyle = cableColor;
+                        target.lineWidth = (isBlueBand ? 1.45 : 1.55) * Math.max(0.75, scale);
+                        target.beginPath();
+                        target.moveTo(tx, anchorY);
+                        target.lineTo(endX, endY);
+                        target.stroke();
+
+                        // A small brighter LED pulse travels from the pylon toward the deck.
+                        // The base cable keeps its Cambodian flag color while the highlight moves.
+                        const flow = ((t * 0.34 + frac * 0.72) % 1);
+                        const pulseHalf = 0.075;
+                        const pulseStart = Math.max(0, flow - pulseHalf);
+                        const pulseEnd = Math.min(1, flow + pulseHalf);
+                        if (pulseEnd > pulseStart) {
+                            target.save();
+                            target.globalAlpha = 0.78;
+                            target.shadowColor = isBlueBand ? "#8db7ff" : "#ff9aaa";
+                            target.shadowBlur = 8 * Math.max(0.7, scale);
+                            target.strokeStyle = isBlueBand ? "rgba(225,239,255,.96)" : "rgba(255,210,220,.96)";
+                            target.lineWidth = 1.05 * Math.max(0.75, scale);
+                            target.beginPath();
+                            target.moveTo(tx + (endX - tx) * pulseStart,
+                                anchorY + (endY - anchorY) * pulseStart);
+                            target.lineTo(tx + (endX - tx) * pulseEnd,
+                                anchorY + (endY - anchorY) * pulseEnd);
+                            target.stroke();
+                            target.restore();
+                        }
+
+                        // Paint the glowing pure white Angkor Wat silhouette inside the crimson red band
+                        if (!isBlueBand) {
+                            const segs = 64;
+                            let inWhite = false;
+                            target.shadowColor = "#ffffff";
+                            target.shadowBlur = 7 * Math.max(0.7, scale);
+                            target.strokeStyle = "rgba(255, 255, 255, 0.98)";
+                            target.beginPath();
+                            for (let s = 0; s <= segs; s++) {
+                                const t = s / segs;
+                                const px = tx + (endX - tx) * t;
+                                const py = anchorY + (endY - anchorY) * t;
+                                const inside = isInsideAngkorLED(frac, t);
+                                if (inside && !inWhite) {
+                                    target.moveTo(px, py);
+                                    inWhite = true;
+                                } else if (inside && inWhite) {
+                                    target.lineTo(px, py);
+                                } else if (!inside && inWhite) {
+                                    inWhite = false;
+                                }
+                            }
+                            target.stroke();
+                        }
+                    }
+                }
+                target.shadowBlur = 0;
+                target.restore();
+
+                // Main pylon shaft matching reference: dark slate-navy interior with crisp silver-white vertical rails
+                const shaftW = 13 * scale;
+                const shaftGrad = target.createLinearGradient(tx - shaftW * 0.55, 0, tx + shaftW * 0.55, 0);
+                shaftGrad.addColorStop(0.0, "#eef2f9");   // bright silver-white left edge
+                shaftGrad.addColorStop(0.22, "#1c2238");  // dark slate-navy inner left
+                shaftGrad.addColorStop(0.45, "#2c3654");  // subtle metallic mid-tone
+                shaftGrad.addColorStop(0.50, "#dbe5f7");  // crisp silver center rib
+                shaftGrad.addColorStop(0.55, "#2c3654");
+                shaftGrad.addColorStop(0.78, "#1c2238");  // dark slate-navy inner right
+                shaftGrad.addColorStop(1.0, "#eef2f9");   // bright silver-white right edge
+
+                target.fillStyle = shaftGrad;
+                target.beginPath();
+                target.moveTo(tx - shaftW * 0.62, deckAtTower + 8);
+                target.lineTo(tx - shaftW * 0.44, eyeCenterY + eyeH * 0.34);
+                target.lineTo(tx + shaftW * 0.44, eyeCenterY + eyeH * 0.34);
+                target.lineTo(tx + shaftW * 0.62, deckAtTower + 8);
+                target.closePath();
+                target.fill();
+
+                // Glowing crisp white outer edge outline
+                target.save();
+                target.shadowColor = "rgba(220, 234, 255, 0.75)";
+                target.shadowBlur = 8 * Math.max(0.7, scale);
+                target.strokeStyle = "rgba(244, 248, 255, 0.96)";
+                target.lineWidth = 1.65 * Math.max(0.7, scale);
+                target.stroke();
+                target.restore();
+
+                // Center crisp silver-white vertical spine light
+                target.strokeStyle = "rgba(255, 255, 255, 0.95)";
+                target.lineWidth = 1.35 * Math.max(0.7, scale);
+                target.beginPath();
+                target.moveTo(tx, deckAtTower + 4);
+                target.lineTo(tx, eyeCenterY + eyeH * 0.48);
+                target.stroke();
+
+                // Iconic Koh Norea apex frame: dark vertical cutout ringed in glowing white
+                target.save();
+                target.shadowColor = "rgba(225, 238, 255, 0.85)";
+                target.shadowBlur = 11 * scale;
+                target.strokeStyle = "#ffffff";
+                target.lineWidth = 2.1 * Math.max(0.7, scale);
+                target.beginPath();
+                target.ellipse(tx, eyeCenterY, eyeW * 0.56, eyeH * 0.52, 0, 0, Math.PI * 2);
+                target.stroke();
+
+                // Inner dark cutout
+                target.fillStyle = "#0e1222";
+                target.beginPath();
+                target.ellipse(tx, eyeCenterY, eyeW * 0.32, eyeH * 0.34, 0, 0, Math.PI * 2);
+                target.fill();
+                target.strokeStyle = "rgba(210, 224, 248, 0.75)";
+                target.lineWidth = 1.0 * Math.max(0.7, scale);
+                target.stroke();
+                target.restore();
+            }
+
+            /**
+             * Draw the complete Koh Norea Bridge (both asymmetric pylons, curved deck, streetlights, traffic).
+             */
+            function drawBridge(target, waterY, t, dt) {
+                const baseDeckY = waterY - H * 0.035;
+
+                // Draw far skyline behind bridge
+                drawSkyline(target, waterY);
+
+                // Asymmetric perspective pylons matching image_61eea1.jpg:
+                // Left pylon smaller/further (~x=0.18), right pylon larger/closer (~x=0.66)
+                drawPylon(target, W * 0.18, baseDeckY, H * 0.25, 0.72, W * 0.19, W * 0.22, t);
+                drawPylon(target, W * 0.66, baseDeckY, H * 0.37, 1.08, W * 0.29, W * 0.33, t);
+
+                // Slightly curved dark bridge deck spanning full width
+                target.beginPath();
+                const steps = 40;
+                for (let i = 0; i <= steps; i++) {
+                    const nx = i / steps;
+                    const x = nx * W;
+                    const y = getDeckY(nx, baseDeckY) - 4;
+                    if (i === 0) target.moveTo(x, y);
+                    else target.lineTo(x, y);
+                }
+                for (let i = steps; i >= 0; i--) {
+                    const nx = i / steps;
+                    const x = nx * W;
+                    const y = getDeckY(nx, baseDeckY) + 7;
+                    target.lineTo(x, y);
+                }
+                target.closePath();
+                target.fillStyle = "#101222";
+                target.fill();
+
+                // Deck top highlight rim
+                target.strokeStyle = "rgba(205, 190, 255, 0.38)";
+                target.lineWidth = 1.4;
+                target.beginPath();
+                for (let i = 0; i <= steps; i++) {
+                    const nx = i / steps;
+                    const x = nx * W;
+                    const y = getDeckY(nx, baseDeckY) - 4;
+                    if (i === 0) target.moveTo(x, y);
+                    else target.lineTo(x, y);
+                }
+                target.stroke();
+
+                // Warm streetlights along the curved deck
+                for (let i = 1; i < 20; i++) {
+                    const nx = i / 20;
+                    const x = nx * W;
+                    const y = getDeckY(nx, baseDeckY) - 9;
+                    target.fillStyle = "rgba(255, 214, 145, 0.8)";
+                    target.beginPath();
+                    target.arc(x, y, 1.4, 0, Math.PI * 2);
+                    target.fill();
+                }
+
+                // Moving traffic headlights (white/yellow) and taillights (red)
+                for (const car of cars) {
+                    if (!paused) {
+                        car.x = (car.x + car.speed * dt * car.dir + 1) % 1;
+                    }
+                    const cx = car.x * W;
+                    const cy = getDeckY(car.x, baseDeckY) - 2.5;
+                    target.fillStyle =
+                        car.dir > 0 ? "rgba(255, 245, 200, 0.94)" : "rgba(255, 65, 95, 0.9)";
+                    target.beginPath();
+                    target.arc(cx, cy, car.size, 0, Math.PI * 2);
+                    target.fill();
+                }
+            }
+
+            /** Reset the fireworks loop and clear old particles. */
+            function resetCycle() {
+                simTime = 0;
+                burstDone = false;
+                flashAlpha = 0;
+                particles.length = 0;
+                volleyRockets.length = 0;
+                lastTs = performance.now();
+            }
+
+            /**
+             * Main animation frame loop.
+             */
+            function render(now) {
+                if (!lastTs) lastTs = now;
+                const dt = Math.min((now - lastTs) / 1000, 0.05);
+                lastTs = now;
+
+                if (!paused) {
+                    simTime += dt;
+                    if (simTime > CYCLE) {
+                        resetCycle();
+                    }
+                }
+
+                const waterY = H * 0.72;
+                const cx = W * 0.48;
+                const cy = H * 0.27;
+                const age = simTime - BURST;
+
+                // 1) Deep night sky gradient onto offscreen canvas
+                const skyGrad = sCtx.createLinearGradient(0, 0, 0, waterY);
+                skyGrad.addColorStop(0, "#020208");
+                skyGrad.addColorStop(0.58, "#050614");
+                skyGrad.addColorStop(1, "#0b0d20");
+                sCtx.fillStyle = skyGrad;
+                sCtx.fillRect(0, 0, W, waterY);
+
+                // Background stars
+                for (const st of stars) {
+                    const tw = 0.7 + 0.3 * Math.sin(simTime * 1.4 + st.p);
+                    sCtx.fillStyle = `rgba(220, 232, 255, ${st.a * tw})`;
+                    sCtx.beginPath();
+                    sCtx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+                    sCtx.fill();
+                }
+
+                // Gentle snowfall in front of the winter sky.
+                drawSnow(sCtx, waterY, dt);
+
+                // 2) Single rocket launch (0 -> 3.5s) & one massive Christmas-color burst (3.5s+)
+                ensureVolley(waterY, cx, cy);
+                for (const r of volleyRockets) {
+                    if (simTime >= r.start && simTime < r.end) {
+                        const p = Math.max(0, Math.min(1, (simTime - r.start) / Math.max(0.2, r.end - r.start)));
+                        const ease = 1 - Math.pow(1 - p, 2.2);
+                        const rx = r.x0 + (r.x1 - r.x0) * ease + Math.sin(p * Math.PI) * 4;
+                        const ry = r.y0 + (r.y1 - r.y0) * ease;
+
+                        const tailGrad = sCtx.createLinearGradient(rx, ry, rx, Math.min(waterY, ry + 85));
+                        tailGrad.addColorStop(0, "rgba(255, 232, 168, 0.98)");
+                        tailGrad.addColorStop(1, "rgba(255, 190, 90, 0)");
+                        sCtx.strokeStyle = tailGrad;
+                        sCtx.lineWidth = 3.0;
+                        sCtx.beginPath();
+                        sCtx.moveTo(rx, ry);
+                        sCtx.lineTo(rx, Math.min(waterY, ry + 85));
+                        sCtx.stroke();
+
+                        sCtx.fillStyle = "#fff4d2";
+                        sCtx.beginPath();
+                        sCtx.arc(rx, ry, 3.8, 0, Math.PI * 2);
+                        sCtx.fill();
+                    }
+                }
+
+                if (age >= 0 && !burstDone) {
+                    burstDone = true;
+                    flashX = cx;
+                    flashY = cy;
+                    flashAlpha = 0.36;
+                    // Single giant festive willow canopy (no extra sub-shells or satellites)
+                    spawnWillow(cx, cy, 880, 1.58, 1.5, null);
+                }
+
+                // 3) Render festive willow embers with additive blending
+                sCtx.save();
+                sCtx.globalCompositeOperation = "lighter";
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+
+                    if (!paused) {
+                        p.trail.push({ x: p.x, y: p.y });
+                        if (p.trail.length > p.maxTrail) {
+                            p.trail.shift();
+                        }
+
+                        p.vx *= p.drag;
+                        p.vy = p.vy * p.drag + p.gravity;
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.alpha -= p.decay;
+                        p.twinkle += p.twinkleSpeed;
+                    }
+
+                    if (p.alpha <= 0.01) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+
+                    const sparkle = 0.72 + 0.28 * Math.sin(p.twinkle);
+
+                    if (p.trail.length > 1) {
+                        const tail = p.trail[0];
+                        const tGrad = sCtx.createLinearGradient(p.x, p.y, tail.x, tail.y);
+                        tGrad.addColorStop(0, `hsla(${p.hue}, ${p.sat}%, ${p.light}%, ${p.alpha * 0.88 * sparkle})`);
+                        tGrad.addColorStop(1, `hsla(${p.hue - 8}, ${p.sat}%, 52%, 0)`);
+                        sCtx.strokeStyle = tGrad;
+                        sCtx.lineWidth = p.size;
+                        sCtx.beginPath();
+                        sCtx.moveTo(tail.x, tail.y);
+                        for (let j = 1; j < p.trail.length; j++) {
+                            sCtx.lineTo(p.trail[j].x, p.trail[j].y);
+                        }
+                        sCtx.stroke();
+                    }
+
+                    sCtx.fillStyle = `hsla(${p.hue + 4}, 100%, 90%, ${p.alpha * sparkle})`;
+                    sCtx.beginPath();
+                    sCtx.arc(p.x, p.y, p.size * 0.88, 0, Math.PI * 2);
+                    sCtx.fill();
+                }
+                sCtx.restore();
+
+                // 4) Subtle burst flash overlay
+                if (flashAlpha > 0.005) {
+                    const fGrad = sCtx.createRadialGradient(flashX, flashY, 8, flashX, flashY, W * 0.32);
+                    fGrad.addColorStop(0, `rgba(255, 240, 195, ${flashAlpha})`);
+                    fGrad.addColorStop(1, "rgba(255, 220, 140, 0)");
+                    sCtx.fillStyle = fGrad;
+                    sCtx.fillRect(0, 0, W, waterY);
+                    if (!paused) flashAlpha *= 0.86;
+                }
+
+                // 5) Draw Koh Norea Bridge and composite upper scene onto main canvas
+                drawBridge(sCtx, waterY, simTime, dt);
+                ctx.drawImage(sceneCanvas, 0, 0, W, H);
+
+                // 6) Winter-blue rippled Mekong river reflection below waterY
+                const waterH = H - waterY;
+                const waterBg = ctx.createLinearGradient(0, waterY, 0, H);
+                waterBg.addColorStop(0, "#090f28");
+                waterBg.addColorStop(0.5, "#06081a");
+                waterBg.addColorStop(1, "#02030a");
+                ctx.fillStyle = waterBg;
+                ctx.fillRect(0, waterY, W, waterH);
+
+                // Flipped offscreen reflection with smooth horizontal wave shimmer
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(0, waterY, W, waterH);
+                ctx.clip();
+
+                const slices = 36;
+                const sliceH = waterH / slices;
+                ctx.globalAlpha = 0.62;
+                for (let i = 0; i < slices; i++) {
+                    const destY = waterY + i * sliceH;
+                    const srcY = Math.max(0, waterY - (i + 1) * sliceH * 1.15);
+                    const wave = Math.sin(simTime * 2.8 + i * 0.52) * (1.5 + i * 0.2);
+                    ctx.drawImage(
+                        sceneCanvas,
+                        0,
+                        srcY * DPR,
+                        W * DPR,
+                        sliceH * DPR * 1.15,
+                        wave,
+                        destY,
+                        W,
+                        sliceH + 0.6
+                    );
+                }
+                ctx.restore();
+
+                // Original royal-blue, crimson-red, and subtle white/green reflection streaks
+                // retain the same bridge-light colors as the non-Christmas version.
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                const flagReflSpots = [
+                    { nx: 0.18, w: 0.24, c: "rgba(29, 92, 255, 0.18)" },
+                    { nx: 0.18, w: 0.12, c: "rgba(255, 32, 64, 0.22)" },
+                    { nx: 0.66, w: 0.36, c: "rgba(29, 92, 255, 0.22)" },
+                    { nx: 0.66, w: 0.18, c: "rgba(255, 32, 64, 0.26)" },
+                ];
+                for (const r of flagReflSpots) {
+                    const rx = r.nx * W;
+                    const rw = r.w * W;
+                    const rg = ctx.createRadialGradient(rx, waterY + waterH * 0.2, 6, rx, waterY + waterH * 0.25, rw * 0.65);
+                    rg.addColorStop(0, r.c);
+                    rg.addColorStop(1, "rgba(0, 0, 0, 0)");
+                    ctx.fillStyle = rg;
+                    ctx.fillRect(rx - rw, waterY, rw * 2, waterH);
+                }
+                ctx.restore();
+
+                // Dark depth vignette overlay over the bottom of the river
+                const depthGrad = ctx.createLinearGradient(0, waterY, 0, H);
+                depthGrad.addColorStop(0, "rgba(8, 6, 20, 0.12)");
+                depthGrad.addColorStop(0.55, "rgba(6, 5, 16, 0.42)");
+                depthGrad.addColorStop(1, "rgba(2, 2, 10, 0.85)");
+                ctx.fillStyle = depthGrad;
+                ctx.fillRect(0, waterY, W, waterH);
+
+                requestAnimationFrame(render);
+            }
+
+            // Clicking anywhere on the scene launches one extra Christmas-color firework.
+            canvas.addEventListener("click", function () {
+                launchManualBurst();
+            });
+
+            window.addEventListener("resize", resize);
+
+            window.addEventListener("load", function () {
+                resize();
+                lastTs = performance.now();
+                requestAnimationFrame(render);
+            });
+
+            if (document.readyState === "complete") {
+                resize();
+                lastTs = performance.now();
+                requestAnimationFrame(render);
+            }
+        })();
+    </script>
+</body>
+
+</html>
